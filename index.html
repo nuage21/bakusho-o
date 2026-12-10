@@ -20,11 +20,17 @@
   #stage-panel { display: none; }
   #stage-panel.on { display: block; }
   body.stage-mode, body.stage-mode * { cursor: none; }
+  /* 名前欄の位置（背景画像の名前の枠）。押すとトップに戻る。位置と大きさは .contestant-name-container と同じ */
+  #toTop { position: absolute; top: 200px; left: 50%; transform: translateX(-50%); width: 750px; height: 120px; z-index: 30; }
+  body.stage-mode #toTop { cursor: pointer; }
+  body.stage-mode .dlg-back, body.stage-mode .dlg-back * { cursor: auto; }
+  .dlg-back.big .dlg { max-width: 640px; padding: 30px; } .dlg-back.big .dlg p { font-size: 26px; } .dlg-back.big .dlg button { font-size: 22px; padding: 14px 30px; }
 
   /* ---- 司会（スマホ） ---- */
   body.remote-mode { overflow-y: auto; -webkit-overflow-scrolling: touch; }
   .remote { padding-bottom: 60px !important; }
-  .remote h2 { margin: 0 0 6px; color: var(--gold); font-size: 22px; }
+  .remote h2 { margin: 0 0 6px; color: var(--gold); font-size: 22px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .topbtn { font-size: 13px; font-weight: bold; color: #FFD700; background: #222; border: 1px solid #FFD700; border-radius: 99px; padding: 6px 12px; }
   .bar { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 14px; color: #ccc; margin-bottom: 16px; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #888; }
   .dot.ok { background: #2ecc71; } .dot.ng { background: #e74c3c; } .dot.warn { background: #f1c40f; }
@@ -81,6 +87,7 @@
     <div class="total-score-container" id="stg-total"></div>
     <div class="scores-wrapper" id="stg-scores"></div>
   </div>
+  <div id="toTop" onclick="stageToTop()"></div>
   <div id="screen-ranking">
     <div class="ranking-list" id="stg-ranking-list"></div>
   </div>
@@ -89,7 +96,7 @@
 
 <!-- 司会（スマホ） -->
 <div id="remote" class="mobile-container remote hide">
-  <h2>爆唱王 司会</h2>
+  <h2><span>爆唱王 司会</span><button class="topbtn" onclick="toTop()">トップに戻る</button></h2>
   <div class="bar">
     <span><span class="dot" id="dStage"></span>大画面：<span id="tStage">未接続</span></span>
     <span><span class="dot" id="dSheet"></span>スプシ：<span id="tSheet">読み込み中</span></span>
@@ -166,6 +173,14 @@ function exitFullscreen() {
 addEventListener("pagehide", exitFullscreen);
 addEventListener("pageshow", (e) => { if (e.persisted) { exitFullscreen(); location.reload(); } });
 
+function topUrl() { const q = keepQuery().slice(1); return baseUrl() + (q ? "?" + q : ""); }
+function toTop() { location.href = topUrl(); }
+// 大画面：名前欄の位置を押すとトップに戻る（2026/12/10 Ryotaさん）。うっかり押したときのために確かめる
+async function stageToTop() {
+  const back = dialog("トップに戻りますか？", [["戻らない", false, "cc"], ["トップに戻る", true, "ok"]]);
+  const el = document.querySelector(".dlg-back:last-child"); if (el) el.classList.add("big");
+  if (await back) { stopRun(); toTop(); }
+}
 function go(role) {
   if (role === "stage") {
     // 押したその操作のうちに全画面と音の準備をする（ページを開き直すと、押した操作が引き継がれず全画面にできない）。2026/12/10 Ryotaさん「押したらすぐ大画面に」
