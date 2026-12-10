@@ -110,9 +110,7 @@
     <div class="nm" id="selName"></div>
     <div class="chips" id="selChips"></div>
     <div class="say" id="selSay"></div>
-    <button class="btn sub" id="btnPrepare" onclick="sendPrepare()">この人をもう一度大画面に出す</button>
     <button class="btn btn-success big" id="btnStart" onclick="sendStart()">▶ 演出スタート</button>
-    <button class="btn sub" onclick="sendStandby()">大画面を炎の背景だけに戻す</button>
   </div>
   <h3>出場者</h3>
   <p class="muted">押すと、その人の審査画面が大画面に出ます。</p>
@@ -501,6 +499,7 @@ function remoteInit() {
   document.body.classList.add("remote-mode");
   $("remote").classList.remove("hide");
   try { JSON.parse(localStorage.getItem(ID_PREFIX + "shown") || "[]").forEach((o) => RM.shown.add(String(o))); } catch (e) {}
+  RM.sel = localStorage.getItem(ID_PREFIX + "sel") || null;
   openRemotePeer();
   refreshData();
   setInterval(() => { if (document.visibilityState === "visible") refreshData(); }, 3000);
@@ -572,7 +571,7 @@ function findC(order) { return contestants().find((c) => String(c.order) === Str
 function renderAll() {
   $("dSheet").className = "dot ok"; $("tSheet").textContent = hhmmss(RM.dataAt) + " 更新";
   const list = contestants();
-  if (RM.sel !== null && !findC(RM.sel)) RM.sel = null;
+  if (RM.sel !== null && !findC(RM.sel)) { RM.sel = null; localStorage.removeItem(ID_PREFIX + "sel"); }
   $("list").innerHTML = list.length ? list.map((c) => {
     const shown = RM.shown.has(String(c.order));
     const badge = shown ? `<span class="badge b-shown">演出済み</span>` : c.isComplete ? `<span class="badge b-done">入力完了</span>` : `<span class="badge b-wait">未入力(${c.missingCount}名)</span>`;
@@ -593,10 +592,31 @@ function renderSel() {
   const say = $("selSay");
   if (missing.length === 0) { say.className = "say ok"; say.textContent = `5人そろいました。合計 ${c.total}点`; }
   else { say.className = "say wait"; say.textContent = `あと${missing.length}人（${missing.join("・")}）`; }
-  const can = stageOpen();
-  $("btnPrepare").disabled = !can || RM.busy;
-  $("btnStart").disabled = !can || RM.busy || missing.length > 0;
-  $("btnStart").textContent = RM.busy ? "準備しています…" : missing.length > 0 ? "そろうまで押せません" : "▶ 演出スタート";
+  syncStage();
+  const why = startBlocker(c, missing.length);
+  $("btnStart").disabled = !!why;
+  $("btnStart").textContent = why || "▶ 演出スタート";
+}
+// 演出スタートを押せない理由（押せるなら空）。押したらすぐ始まるよう、大画面にこの人が出ていて音の準備もできてから押せるようにする（2026/12/10 Ryotaさん）
+function startBlocker(c, missingCount) {
+  if (missingCount > 0) return "そろうまで押せません";
+  if (!stageOpen()) return "大画面につないでいます…";
+  if (RM.stage.screen === "running" && String(RM.stage.order) === String(c.order)) return "演出中…";
+  if (RM.stage.screen === "ranking" && String(RM.stage.order) === String(c.order)) return "ランキング表示中";
+  if (RM.stage.screen !== "judge" || String(RM.stage.order) !== String(c.order)) return "大画面に出しています…";
+  if (RM.stage.blocked || !RM.stage.ready) return "大画面の音を準備しています…";
+  if (Date.now() - RM.dataAt > 20000) return "スプシを読んでいます…";
+  return "";
+}
+// 選んだ人を、いつも大画面に出しておく。大画面を開き直したときや、つながり直したときも自動で出す（2026/12/10 Ryotaさん「司会の画面を開いたと同時に大画面に名前を」）
+function syncStage() {
+  if (!stageOpen() || RM.sel === null) return;
+  const c = findC(RM.sel); if (!c) return;
+  if (RM.stage.screen === "standby" || (RM.stage.screen === "judge" && String(RM.stage.order) !== String(c.order))) {
+    if (Date.now() - (RM.lastPrep || 0) < 1500) return; // 返事が来るまで送り直さない
+    RM.lastPrep = Date.now();
+    try { RM.conn.send({ t: "prepare", c: stagePayload(c) }); } catch (e) {}
+  }
 }
 function stagePayload(c) { return { order: c.order, name: c.name, total: c.total, scores: c.scores, judgeNames: c.judgeNames }; }
 // 出場者を押すと、その人の審査画面がすぐ大画面に出る（2026/12/10 Ryotaさん「選択したら対象者の審査画面が表示され」）
@@ -604,32 +624,27 @@ async function pick(order) {
   if (stageOpen() && RM.stage.screen === "running" && String(RM.stage.order) !== String(order)) {
     if (!(await uiConfirm("演出の途中です。止めて、この人を大画面に出しますか？"))) return;
   }
-  RM.sel = String(order); renderAll();
+  RM.sel = String(order); localStorage.setItem(ID_PREFIX + "sel", RM.sel); renderAll();
   $("selCard").scrollIntoView({ behavior: "smooth", block: "start" });
-  if (stageOpen()) sendPrepare();
-}
-function sendPrepare() {
-  const c = findC(RM.sel); if (!c) return;
-  send({ t: "prepare", c: stagePayload(c) });
+  if (stageOpen()) { RM.lastPrep = Date.now(); send({ t: "prepare", c: stagePayload(findC(RM.sel)) }); }
 }
 async function sendStart() {
   if (RM.busy) return;
   RM.busy = true; renderSel();
   try {
-    // 押した時点の最新の点数で始める（読めなければ手元の値）
-    try { await fetchState(5000); renderAll(); } catch (e) {}
+    // 押したらすぐ始める。点数は3秒ごとに読んでいる最新の値を使う（押してから読み直すと1〜3秒待たされるため）
     const c = findC(RM.sel);
     if (!c) return;
     if (!c.isComplete) { uiAlert("まだ点数がそろっていません。"); return; }
+    if (startBlocker(c, 0)) return;
     const ok = send({ t: "start", c: stagePayload(c), cues: (RM.data && RM.data.cues) || {}, ranking: (RM.data && RM.data.ranking) || [] });
-    if (ok) { RM.shown.add(String(c.order)); localStorage.setItem(ID_PREFIX + "shown", JSON.stringify([...RM.shown])); }
+    if (ok) { RM.stage.screen = "running"; RM.shown.add(String(c.order)); localStorage.setItem(ID_PREFIX + "shown", JSON.stringify([...RM.shown])); }
   } finally { RM.busy = false; renderAll(); }
 }
 async function clearShown() {
   if (!(await uiConfirm("「演出済み」の印をすべて消しますか？（点数は消えません）"))) return;
-  RM.shown.clear(); localStorage.removeItem(ID_PREFIX + "shown"); RM.sel = null; renderAll();
+  RM.shown.clear(); localStorage.removeItem(ID_PREFIX + "shown"); RM.sel = null; localStorage.removeItem(ID_PREFIX + "sel"); renderAll();
 }
-function sendStandby() { send({ t: "standby" }); }
 
 function renderTop5() {
   const ranks = (RM.data && RM.data.ranking) || [];
