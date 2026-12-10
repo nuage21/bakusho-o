@@ -37,7 +37,7 @@
 
 `stage.css`・`sparkle.css`・`sparkle.js`・`audio.js` は GAS版の `Styles.html`・`SparkleStyles.html`・`AudioData.html` をそのまま写したもの。手で直さない。GAS版の演出を直したら `node bakusho-o/make-assets.js` で写し直す。BGM と背景画像は Ryotaさんの自作（公開してよいと確認済み、2026/12/10）。
 
-`index.html` の大画面の処理（`prepareStage`・`startPerformance`・`renderRankingRows`）は GAS版 `ControlJs.html` の `goToStage`・`startPerformance`・`renderRankingRows` と同じ中身。違いは、音を鳴らす場所が iPad になったことと、1位の行を押して戻る動きを外したことだけ。
+`index.html` の大画面の処理（`prepareStage`・`startPerformance`・`renderRankingRows`）は GAS版 `ControlJs.html` の `goToStage`・`startPerformance`・`renderRankingRows` と同じ中身。違いは、音を鳴らす場所が大画面になったこと、1位の行を押して戻る動きを外したこと、ランキングの1位・2位・3位を同時に出すこと（背景が出たあと1.0秒で3行同時に炎、1.3秒で名前と点数。index.html の RANK_FIRE_SAME。GAS版は3位→2位→1位の順。2026/12/10 Ryotaさん）。
 
 ## 試験（2026/12/10）
 

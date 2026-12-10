@@ -388,7 +388,9 @@ function startPerformance(config, ranking) {
   requestAnimationFrame(checkCues);
 }
 
-// GAS 版 ControlJs.html の renderRankingRows と同じ（1位の行を押して戻る動きだけ除いた）
+// 背景が1秒かけて出たあと、3行同時に炎が上がり、その RANK_TEXT_AFTER 秒あとに名前と点数が出る
+const RANK_FIRE_SAME = 1.0;
+// GAS 版 ControlJs.html の renderRankingRows と同じ（1位の行を押して戻る動きを除き、3行を同時に出す）
 function renderRankingRows(ranks) {
   try {
     ranks = ranks || [];
@@ -456,7 +458,8 @@ function renderRankingRows(ranks) {
       const medalStyle = "position:absolute; left:14%; width:8%; height:100%; display:flex; align-items:center; justify-content:center; font-size:90px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5));";
       const nameInnerStyle = nameStyle.replace("position:absolute; left:23%; width:36%;", "position:absolute; left:0; width:100%;");
       const scoreInnerStyle = scoreStyle.replace(/position:absolute; top:[^;]+; left:60%; width:29%;/, "position:absolute; top:0; left:0; width:100%;");
-      const fireAt = RANK_FIRE_AT[i];
+      // 1位・2位・3位を同時に出す（2026/12/10 Ryotaさん）。GAS版は3位→2位→1位の順（sparkle.js の RANK_FIRE_AT）
+      const fireAt = RANK_FIRE_SAME;
       const textAt = fireAt + RANK_TEXT_AFTER;
       rowDiv.innerHTML = `
           <div style="${medalStyle} opacity:0; animation: fadeInRow 0.5s ease-out ${fireAt}s forwards;">${medalEmoji}</div>
