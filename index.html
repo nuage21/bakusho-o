@@ -66,7 +66,7 @@
 <div id="home" class="mobile-container hide">
   <h3>爆唱王</h3>
   <button class="btn big" onclick="go('stage')">大画面で開く（全画面）</button>
-  <p class="muted">会場に映す端末で開きます。真っ黒な画面で待ち、司会のスマホで選んだものがそのまま映ります。</p>
+  <p class="muted">会場に映す端末で開きます。炎の背景で待ち、司会のスマホで選んだものがそのまま映ります。</p>
   <div style="height:16px"></div>
   <button class="btn sub big" onclick="go('remote')">司会（スマホ）で開く</button>
   <p class="muted">このページをブックマークしておくと、次から直接開けます。</p>
@@ -100,7 +100,7 @@
     <div class="say" id="selSay"></div>
     <button class="btn sub" id="btnPrepare" onclick="sendPrepare()">この人をもう一度大画面に出す</button>
     <button class="btn btn-success big" id="btnStart" onclick="sendStart()">▶ 演出スタート</button>
-    <button class="btn sub" onclick="sendStandby()">大画面を暗くする</button>
+    <button class="btn sub" onclick="sendStandby()">大画面を炎の背景だけに戻す</button>
   </div>
   <h3>出場者</h3>
   <p class="muted">押すと、その人の審査画面が大画面に出ます。</p>
@@ -188,8 +188,19 @@ function stageInit() {
   ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, onUserTouch, true));
   resizeStage(); addEventListener("resize", resizeStage);
   keepAwake();
+  showStandby();
   audioInit();
   openStagePeer();
+}
+// 待ちの画面：炎の背景だけ（名前・点数の枠は出さない）。真っ黒だと止まっているように見えるため（2026/12/10 Ryotaさん）
+function showStandby() {
+  const panel = $("stage-panel");
+  panel.classList.add("on");
+  panel.classList.remove("ranking-mode");
+  $("screen-judge").style.display = "none";
+  $("screen-ranking").style.display = "none";
+  ST.screen = "standby"; ST.order = null;
+  resizeStage();
 }
 function resizeStage() {
   const stage = $("stage-panel");
@@ -285,7 +296,7 @@ function stageReceive(conn, m) {
   if (m.t === "ping") { sendStatus(conn); return; }
   if (m.t === "prepare" && m.c) { stopRun(); prepareStage(m.c); ST.screen = "judge"; }
   else if (m.t === "start" && m.c) { stopRun(); prepareStage(m.c); startPerformance(m.cues || {}, m.ranking || []); }
-  else if (m.t === "standby") { stopRun(); $("stage-panel").classList.remove("on"); ST.screen = "standby"; ST.order = null; }
+  else if (m.t === "standby") { stopRun(); showStandby(); }
   broadcast();
 }
 function stopRun() { ST.run++; stopBgm(); }
@@ -504,7 +515,7 @@ function renderStageState(msg) {
   else if (!RM.stage.ready) { d.className = "dot warn"; t.textContent = "接続中（音が鳴らないかもしれません。大画面を1回クリックすると確実です）"; }
   else {
     d.className = "dot ok";
-    t.textContent = { standby: "接続中・暗い画面", judge: "接続中・名前を表示中", running: "演出中", ranking: "ランキング表示中" }[RM.stage.screen] || "接続中";
+    t.textContent = { standby: "接続中・炎の背景だけ", judge: "接続中・名前を表示中", running: "演出中", ranking: "ランキング表示中" }[RM.stage.screen] || "接続中";
   }
   renderSel();
 }
