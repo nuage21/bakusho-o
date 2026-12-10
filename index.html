@@ -39,6 +39,8 @@
   /* 大画面・スプシの状態は、いつも1行ずつ2行で出す（文の長さで行数が変わって画面がカタカタ動かないように。2026/12/10 Ryotaさん） */
   .stat2 { display: block !important; }
   .stat2 > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.7; }
+  /* ランキングの名前：中身の大きさを測って枠に合わせる（fitRankNames） */
+  .rk-fit-in { display: inline-block; text-align: center; line-height: 1.12; white-space: nowrap; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #888; }
   .dot.ok { background: #2ecc71; } .dot.ng { background: #e74c3c; } .dot.warn { background: #f1c40f; }
   .card { border: 1px solid var(--gold-dark); border-radius: 12px; padding: 16px; margin-bottom: 18px; background: rgba(40,0,0,.6); }
@@ -428,16 +430,14 @@ function renderRankingRows(ranks, fireAtArg) {
         tieCount++;
       }
       if (currentRank > 3) continue;
-      const rowObj = { rank: currentRank, name: ranks[i].name, total: ranks[i].total, isCompressed: false };
+      const rowObj = { rank: currentRank, names: [ranks[i].name], total: ranks[i].total };
       const existingSameRankRow = rows.find((r) => r.rank === currentRank);
       if (currentRank === 3 && existingSameRankRow) {
-        existingSameRankRow.name += " / " + ranks[i].name;
-        existingSameRankRow.isCompressed = true;
+        existingSameRankRow.names.push(ranks[i].name);
       } else if (rows.length < 3) {
         rows.push(rowObj);
       } else if (rows[rows.length - 1].rank === currentRank) {
-        rows[rows.length - 1].name += " / " + ranks[i].name;
-        rows[rows.length - 1].isCompressed = true;
+        rows[rows.length - 1].names.push(ranks[i].name);
       }
     }
     const layouts = [
@@ -456,12 +456,10 @@ function renderRankingRows(ranks, fireAtArg) {
       rowDiv.style.opacity = "1";
       const rankNum = rowData ? rowData.rank : (i + 1);
       const medalEmoji = medals[rankNum] || "";
-      const nameText = rowData ? esc(rowData.name) : "";
+      // 同点で1行にまとめるときは、スラッシュでつながず上下に並べる（2026/12/10 Ryotaさん）
+      const nameText = rowData ? `<div class="rk-fit-in">${rowData.names.map((n) => `<div>${esc(n)}</div>`).join("")}</div>` : "";
       const scoreText = rowData ? esc(rowData.total) : "";
       let nameStyle = "position:absolute; left:23%; width:36%; height:100%; display:flex; align-items:center; justify-content:center; color:#FFD700; font-size:50px; font-weight:bold; overflow:hidden; white-space:nowrap; text-shadow: 0 0 10px rgba(0,0,0,0.8);";
-      if (rowData && rowData.isCompressed) {
-        nameStyle = "position:absolute; left:23%; width:36%; height:100%; display:flex; align-items:center; justify-content:center; color:#FFD700; font-size:32px; font-weight:bold; overflow:hidden; white-space:nowrap; text-shadow: 0 0 10px rgba(0,0,0,0.8);";
-      }
       let scoreTopAdjustment = "0";
       if (i === 1) scoreTopAdjustment = "-15px";
       if (i === 2) scoreTopAdjustment = "-10px";
@@ -476,7 +474,7 @@ function renderRankingRows(ranks, fireAtArg) {
           <div style="${medalStyle} opacity:0; animation: fadeInRow 0.5s ease-out ${fireAt}s forwards;">${medalEmoji}</div>
           <div style="position:absolute; left:23%; width:36%; height:100%;">
              <div class="reveal-text-mask" style="animation-delay:${textAt}s;">
-                 <div style="${nameInnerStyle}">${nameText}</div>
+                 <div class="rk-fit" data-max="80" style="${nameInnerStyle}">${nameText}</div>
              </div>
              <canvas class="particle-canvas" data-delay="${fireAt}"></canvas>
           </div>
@@ -489,10 +487,24 @@ function renderRankingRows(ranks, fireAtArg) {
         `;
       wrapper.appendChild(rowDiv);
     }
+    fitRankNames();
     if (typeof startSparkles === "function") startSparkles();
   } catch (e) {
     console.log("Failed to render ranking", e);
   }
+}
+
+// ランキングの名前を、枠の内側にきっちり収まる大きさにする（2026/12/10 Ryotaさん）。
+// 80pxから始めて、枠の内側に収まるまで1pxずつ小さくする（短い名前は大きく、長い名前や2人並びは小さくなる）
+const RANK_NAME_PAD_X = 0.08, RANK_NAME_PAD_Y = 0.14; // 枠の飾りにかからないよう、内側に空ける割合
+function fitRankNames() {
+  document.querySelectorAll("#stg-ranking-list .rk-fit").forEach((box) => {
+    const inner = box.querySelector(".rk-fit-in"); if (!inner) return;
+    const maxW = box.clientWidth * (1 - RANK_NAME_PAD_X * 2), maxH = box.clientHeight * (1 - RANK_NAME_PAD_Y * 2);
+    let size = Number(box.dataset.max) || 50;
+    box.style.fontSize = size + "px";
+    while (size > 12 && (inner.offsetWidth > maxW || inner.offsetHeight > maxH)) { size -= 1; box.style.fontSize = size + "px"; }
+  });
 }
 
 // ================= 司会（スマホ） =================
