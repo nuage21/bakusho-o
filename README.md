@@ -1,6 +1,10 @@
 # 爆唱王（司会スマホ・大画面iPad版）
 
-公開先：未定。2026/12/10 にいったん nuage21/team-quiz へ置いたが、Ryotaさん「team-quiz には出さないで。関係ない。別アプリ」で同日外した（team-quiz の commit 784c326）。クイズ合戦は作りの参考にしただけ。
+公開URL：https://nuage21.github.io/bakusho-o/ （公開リポジトリ nuage21/bakusho-o の gh-pages。2026/12/10 Ryotaさんの「実行（A案）」で作成）。大画面は `?role=stage`、司会は `?role=remote`。
+
+公開のしかた：make-assets.js 以外の全部と lib/ を nuage21/bakusho-o へ写し、main と gh-pages の両方へ push。作業リポジトリでの正本はこのフォルダ（`bakusho-o/`。`apps/` は team-quiz の元なので置かない）。
+
+経緯：2026/12/10 にいったん nuage21/team-quiz へ置いたが、Ryotaさん「team-quiz には出さないで。関係ない。別アプリ」で同日外した（team-quiz の commit 784c326）。クイズ合戦は作りの参考にしただけ。
 
 カラオケ大会の採点発表。2026/12/10、GAS版（`gas/爆唱王`）の裏方を使いやすくするため、クイズ合戦と同じ形で作った（Ryotaさんの依頼）。みんなに見せる演出（背景・BGM・点数の出る秒数・ランキングの炎）はGAS版と同じ。
 
@@ -25,7 +29,7 @@
 
 ## 演出の素材
 
-`stage.css`・`sparkle.css`・`sparkle.js`・`audio.js` は GAS版の `Styles.html`・`SparkleStyles.html`・`AudioData.html` をそのまま写したもの。手で直さない。GAS版の演出を直したら `node apps/bakusho-o/make-assets.js` で写し直す。BGM と背景画像は Ryotaさんの自作（公開してよいと確認済み、2026/12/10）。
+`stage.css`・`sparkle.css`・`sparkle.js`・`audio.js` は GAS版の `Styles.html`・`SparkleStyles.html`・`AudioData.html` をそのまま写したもの。手で直さない。GAS版の演出を直したら `node bakusho-o/make-assets.js` で写し直す。BGM と背景画像は Ryotaさんの自作（公開してよいと確認済み、2026/12/10）。
 
 `index.html` の大画面の処理（`prepareStage`・`startPerformance`・`renderRankingRows`）は GAS版 `ControlJs.html` の `goToStage`・`startPerformance`・`renderRankingRows` と同じ中身。違いは、音を鳴らす場所が iPad になったことと、1位の行を押して戻る動きを外したことだけ。
 
