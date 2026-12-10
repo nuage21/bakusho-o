@@ -65,7 +65,7 @@
 <!-- 入口 -->
 <div id="home" class="mobile-container hide">
   <h3>爆唱王</h3>
-  <button class="btn big" onclick="go('stage')">大画面（iPad）で開く</button>
+  <button class="btn big" onclick="go('stage')">大画面で開く（全画面）</button>
   <p class="muted">会場に映す端末で開きます。真っ黒な画面で待ち、司会のスマホで選んだものがそのまま映ります。</p>
   <div style="height:16px"></div>
   <button class="btn sub big" onclick="go('remote')">司会（スマホ）で開く</button>
@@ -124,7 +124,7 @@
 const GAS_API = "https://script.google.com/macros/s/AKfycbyywKuYez2rUs0LgW_zcjcgzZ2oIc7ToJqXTi1TEnqUHy3d9rc5m6_Xo4cGJaFTMv7lzA/exec"; // 新しい公開先（読むだけの口）。?api= で差し替えて試せる
 const JUDGE_BASE = "https://script.google.com/macros/s/AKfycbx2i1iILty8cPt1LhwFodbdKZQFb0J16z2pG7xeTOWXEogZp7FnnHlxTrgOl8RHK_H6ig/exec"; // 今までの審査員画面
 const ID_PREFIX = "bakushoo-v1-";
-const ROOM = "main"; // 部屋は1つだけ（2026/12/10 Ryotaさん「いくつも部屋をつくることはない」）。大画面はいつもこの名前で待つ
+const ROOM = new URLSearchParams(location.search).get("ch") || "main"; // ?ch= は試験用（本番の大画面とぶつからないように）。 // 部屋は1つだけ（2026/12/10 Ryotaさん「いくつも部屋をつくることはない」）。大画面はいつもこの名前で待つ
 const params = new URLSearchParams(location.search);
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -134,7 +134,7 @@ function peerOptions() {
   if (params.get("ph")) { o.host = params.get("ph"); o.port = Number(params.get("pp") || 443); o.secure = params.get("ps") !== "0"; o.path = params.get("pt") || "/"; }
   return o;
 }
-function keepQuery() { return ["api", "ph", "pp", "ps", "pt"].filter((k) => params.get(k)).map((k) => `&${k}=${encodeURIComponent(params.get(k))}`).join(""); }
+function keepQuery() { return ["api", "ch", "ph", "pp", "ps", "pt"].filter((k) => params.get(k)).map((k) => `&${k}=${encodeURIComponent(params.get(k))}`).join(""); }
 function baseUrl() { return `${location.origin}${location.pathname}`; }
 
 function dialog(msg, buttons) {
@@ -167,7 +167,14 @@ addEventListener("pagehide", exitFullscreen);
 addEventListener("pageshow", (e) => { if (e.persisted) { exitFullscreen(); location.reload(); } });
 
 function go(role) {
-  if (role === "stage") location.href = `${baseUrl()}?role=stage${keepQuery()}`;
+  if (role === "stage") {
+    // 押したその操作のうちに全画面と音の準備をする（ページを開き直すと、押した操作が引き継がれず全画面にできない）。2026/12/10 Ryotaさん「押したらすぐ大画面に」
+    history.replaceState(null, "", `${baseUrl()}?role=stage${keepQuery()}`);
+    $("home").classList.add("hide");
+    stageInit();
+    onUserTouch();
+    return;
+  }
   else location.href = `${baseUrl()}?role=remote${keepQuery()}`;
 }
 
