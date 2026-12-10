@@ -602,7 +602,7 @@ function startBlocker(c, missingCount) {
   if (missingCount > 0) return "そろうまで押せません";
   if (!stageOpen()) return "大画面につないでいます…";
   if (RM.stage.screen === "running" && String(RM.stage.order) === String(c.order)) return "演出中…";
-  if (RM.stage.screen === "ranking" && String(RM.stage.order) === String(c.order)) return "ランキング表示中";
+  if (RM.stage.screen === "ranking" && String(RM.stage.order) === String(c.order)) return "完了"; // ランキングまで出し終わった（2026/12/10 Ryotaさん）
   if (RM.stage.screen !== "judge" || String(RM.stage.order) !== String(c.order)) return "大画面に出しています…";
   if (RM.stage.blocked || !RM.stage.ready) return "大画面の音を準備しています…";
   if (Date.now() - RM.dataAt > 20000) return "スプシを読んでいます…";
