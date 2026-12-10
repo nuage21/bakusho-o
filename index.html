@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#1a0000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <title>爆唱王</title>
 <!-- 演出の見た目・炎・BGM は GAS 版（gas/爆唱王）から make-assets.js でそのまま写したもの。手で直さない -->
 <link rel="stylesheet" href="stage.css">
@@ -17,15 +19,7 @@
   body.stage-mode { background: #000; }
   #stage-panel { display: none; }
   #stage-panel.on { display: block; }
-  #setup { position: fixed; inset: 0; z-index: 100; background: radial-gradient(circle at top center, #2a0000 0%, #0a0000 100%);
-    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center; padding: 20px; box-sizing: border-box; }
-  #setup h1 { margin: 0; color: var(--gold); font-size: 44px; font-weight: 900; text-shadow: 0 0 12px rgba(219,178,5,.6); }
-  #setup .qr { background: #fff; padding: 10px; border-radius: 10px; line-height: 0; }
-  #setup .note { color: #ccc; font-size: 18px; line-height: 1.6; }
-  #setup .btn { max-width: 520px; font-size: 24px; padding: 22px; }
-  #hint { position: fixed; right: 14px; bottom: 14px; z-index: 90; display: flex; align-items: center; gap: 10px;
-    background: rgba(0,0,0,.75); border: 1px solid #555; border-radius: 10px; padding: 8px 12px; color: #ccc; font-size: 15px; }
-  #hint .qr { background: #fff; padding: 4px; border-radius: 6px; line-height: 0; }
+  body.stage-mode, body.stage-mode * { cursor: none; }
 
   /* ---- 司会（スマホ） ---- */
   body.remote-mode { overflow-y: auto; -webkit-overflow-scrolling: touch; }
@@ -72,10 +66,10 @@
 <div id="home" class="mobile-container hide">
   <h3>爆唱王</h3>
   <button class="btn big" onclick="go('stage')">大画面（iPad）で開く</button>
-  <p class="muted">会場に映す端末で押します。司会のスマホ用のQRコードが出ます。</p>
+  <p class="muted">会場に映す端末で開きます。真っ黒な画面で待ち、司会のスマホで選んだものがそのまま映ります。</p>
   <div style="height:16px"></div>
   <button class="btn sub big" onclick="go('remote')">司会（スマホ）で開く</button>
-  <p class="muted">大画面のQRコードを読んでも開けます。</p>
+  <p class="muted">このページをブックマークしておくと、次から直接開けます。</p>
 </div>
 
 <!-- 大画面（iPad）：演出は GAS 版の Control.html の演出画面と同じ作り -->
@@ -91,13 +85,6 @@
     <div class="ranking-list" id="stg-ranking-list"></div>
   </div>
 </div>
-<div id="setup" class="hide">
-  <h1>爆唱王 大画面</h1>
-  <div class="qr" id="setupQr"></div>
-  <div class="note">司会のスマホでこのQRコードを読んでください。<br>準備ができたら下のボタンを押します（音を出せるようにします）。</div>
-  <button class="btn" id="btnReady">準備完了（この画面で音を出す）</button>
-</div>
-<div id="hint" class="hide"><div class="qr" id="hintQr"></div><div><span id="hintMsg">司会のスマホがつながっていません</span></div></div>
 <audio id="bgm-audio" preload="auto"></audio>
 
 <!-- 司会（スマホ） -->
@@ -111,11 +98,12 @@
     <div class="nm" id="selName"></div>
     <div class="chips" id="selChips"></div>
     <div class="say" id="selSay"></div>
-    <button class="btn sub" id="btnPrepare" onclick="sendPrepare()">大画面に名前を出す</button>
+    <button class="btn sub" id="btnPrepare" onclick="sendPrepare()">この人をもう一度大画面に出す</button>
     <button class="btn btn-success big" id="btnStart" onclick="sendStart()">▶ 演出スタート</button>
     <button class="btn sub" onclick="sendStandby()">大画面を暗くする</button>
   </div>
   <h3>出場者</h3>
+  <p class="muted">押すと、その人の審査画面が大画面に出ます。</p>
   <div class="list" id="list"><div class="item muted">読み込み中…</div></div>
   <h3 style="margin-top:30px">現在のトップ5</h3>
   <div id="top5" class="muted">読み込み中…</div>
@@ -125,7 +113,6 @@
 </div>
 
 <script src="lib/peerjs.min.js"></script>
-<script src="lib/qrcode.js"></script>
 <script src="sparkle.js"></script>
 <script src="audio.js"></script>
 <script>
@@ -149,8 +136,6 @@ function peerOptions() {
 }
 function keepQuery() { return ["api", "ph", "pp", "ps", "pt"].filter((k) => params.get(k)).map((k) => `&${k}=${encodeURIComponent(params.get(k))}`).join(""); }
 function baseUrl() { return `${location.origin}${location.pathname}`; }
-function remoteUrl() { return `${baseUrl()}?role=remote${keepQuery()}`; }
-function qrImg(url, cell) { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); return qr.createImgTag(cell, 0); }
 
 function dialog(msg, buttons) {
   return new Promise((resolve) => {
@@ -187,17 +172,16 @@ function go(role) {
 }
 
 // ================= 大画面（iPad） =================
-const ST = { peer: null, conns: new Set(), ready: false, screen: "setup", order: null, run: 0, ranking: null };
+const ST = { peer: null, conns: new Set(), ready: false, blocked: false, screen: "standby", order: null, run: 0, ranking: null };
 
+// 大画面は開いたら真っ黒で待つだけ。準備の画面もボタンもない（2026/12/10 Ryotaさん「このあいだの画面すら不要」）
 function stageInit() {
   document.body.classList.add("stage-mode");
-  $("setupQr").innerHTML = qrImg(remoteUrl(), 5);
-  $("hintQr").innerHTML = qrImg(remoteUrl(), 2);
-  $("setup").classList.remove("hide");
-  $("btnReady").onclick = stageReady;
-  // 準備のあとでも、画面を触れば音の準備をやり直す（iPad が音を止めたときのため）
-  document.addEventListener("pointerdown", () => { if (ST.screen !== "setup") unlockAudio(); }, true);
+  // 画面をどこか触ったら（クリック・タップ・キー）：音を出せる状態にし、全画面にする。見た目は何も変わらない
+  ["pointerdown", "keydown"].forEach((ev) => document.addEventListener(ev, onUserTouch, true));
   resizeStage(); addEventListener("resize", resizeStage);
+  keepAwake();
+  audioInit();
   openStagePeer();
 }
 function resizeStage() {
@@ -205,92 +189,93 @@ function resizeStage() {
   const scale = Math.min(innerWidth / 1920, innerHeight / 1080);
   stage.style.transform = `translate(-50%, -50%) scale(${scale})`;
 }
-async function stageReady() {
-  $("btnReady").textContent = "準備しています…"; $("btnReady").disabled = true;
-  try { const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen; if (req) { const p = req.call(el); if (p && p.catch) p.catch(() => {}); } } catch (e) {}
-  keepAwake();
-  await unlockAudio();
-  $("setup").classList.add("hide");
-  ST.screen = "standby";
-  updateHint(); broadcast();
+function requestFs() {
+  try {
+    if (document.fullscreenElement || document.webkitFullscreenElement) return;
+    const el = document.documentElement, req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (req) { const p = req.call(el); if (p && p.catch) p.catch(() => {}); }
+  } catch (e) {}
 }
 
-// 音：iPad は画面を一度触らないと音を出せない。準備のボタンで Web Audio を起こし、BGM を読み込んでおく。
-// 合図が来たらこの画面で鳴らす（音の出どころは演出スタートの1か所だけ。playBgm）
-const AU = { ac: null, buf: null, src: null, el: null, loading: null };
-async function unlockAudio() {
-  try {
-    if (navigator.audioSession) navigator.audioSession.type = "playback"; // iPhone・iPad の消音の設定でも鳴らす（Safari 16.4〜）
-  } catch (e) {}
-  try {
-    if (!AU.ac) AU.ac = new (window.AudioContext || window.webkitAudioContext)();
-    if (AU.ac.state !== "running") await AU.ac.resume();
-    const b = AU.ac.createBuffer(1, 1, 22050), s = AU.ac.createBufferSource(); s.buffer = b; s.connect(AU.ac.destination); s.start(0);
-    if (!AU.buf && !AU.loading) {
-      AU.loading = (async () => {
-        const ab = await (await fetch(DEFAULT_AUDIO_B64)).arrayBuffer();
-        AU.buf = await new Promise((res, rej) => { const p = AU.ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
-      })().catch(() => { AU.buf = null; }).finally(() => { AU.loading = null; });
-    }
-    if (AU.loading) await AU.loading;
-  } catch (e) {}
-  if (!AU.buf) {
-    // Web Audio が使えないときは audio 要素で鳴らす。音を消して一度だけ再生し、すぐ止めて頭に戻す
-    AU.el = $("bgm-audio");
-    if (!AU.el.src) AU.el.src = DEFAULT_AUDIO_B64;
+// 音：ブラウザは、一度も触っていないページの音を鳴らさない決まり（Edge・Chrome・Safari）。
+// ・Edge でこのサイトの「メディアの自動再生」を許可していれば、触らなくても鳴る
+// ・許可していなければ、大画面をどこか1回触れば鳴るようになる。鳴らせない状態はスマホに知らせる
+// 音を鳴らすのは演出スタートの1か所だけ（playBgm）
+const AU = { ac: null, buf: null, src: null, el: null, elOk: false };
+function audioInit() {
+  try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) {} // iPhone・iPad の消音の設定でも鳴らす（Safari 16.4〜）
+  try { AU.ac = new (window.AudioContext || window.webkitAudioContext)(); AU.ac.onstatechange = audioState; } catch (e) {}
+  AU.el = $("bgm-audio"); AU.el.src = DEFAULT_AUDIO_B64;
+  (async () => {
+    try {
+      const ab = await (await fetch(DEFAULT_AUDIO_B64)).arrayBuffer();
+      AU.buf = await new Promise((res, rej) => { const p = AU.ac.decodeAudioData(ab, res, rej); if (p && p.then) p.then(res, rej); });
+    } catch (e) {}
+    tryResume(); audioState();
+  })();
+}
+function tryResume() {
+  try { if (AU.ac && AU.ac.state !== "running") { const p = AU.ac.resume(); if (p && p.then) p.then(audioState, () => {}); } } catch (e) {}
+}
+function audioState() {
+  const r = !!(AU.ac && AU.buf && AU.ac.state === "running") || AU.elOk;
+  if (r) ST.blocked = false;
+  if (r !== ST.ready) { ST.ready = r; broadcast(); }
+}
+function onUserTouch() {
+  tryResume();
+  try { const b = AU.ac.createBuffer(1, 1, 22050), s = AU.ac.createBufferSource(); s.buffer = b; s.connect(AU.ac.destination); s.start(0); } catch (e) {}
+  if (!AU.elOk && AU.el && !AU.src && AU.el.paused) {
+    // audio 要素も、音を消して一度だけ再生してすぐ止め、頭に戻しておく（音は出ない）
     AU.el.muted = true;
-    try { await AU.el.play(); } catch (e) {}
-    AU.el.pause(); try { AU.el.currentTime = 0; } catch (e) {} AU.el.muted = false;
+    const p = AU.el.play();
+    if (p && p.then) p.then(() => { AU.el.pause(); try { AU.el.currentTime = 0; } catch (e) {} AU.el.muted = false; AU.elOk = true; audioState(); }, () => { AU.el.muted = false; });
   }
-  const was = ST.ready;
-  ST.ready = !!(AU.buf && AU.ac && AU.ac.state === "running") || !!AU.el;
-  if (was !== ST.ready) broadcast();
+  requestFs(); keepAwake();
+  setTimeout(audioState, 300);
 }
 function playBgm() {
   stopBgm();
-  if (AU.ac && AU.buf) {
-    if (AU.ac.state !== "running") AU.ac.resume();
+  tryResume();
+  if (AU.ac && AU.buf && AU.ac.state === "running") {
     const s = AU.ac.createBufferSource(); s.buffer = AU.buf; s.connect(AU.ac.destination); s.start(0); AU.src = s;
     return;
   }
-  if (AU.el) { try { AU.el.currentTime = 0; } catch (e) {} AU.el.play().catch(() => {}); }
+  // Web Audio が止まっているときは audio 要素で鳴らす（自動再生を許可した Edge ならこちらで鳴る）
+  if (AU.el) {
+    AU.el.muted = false; try { AU.el.currentTime = 0; } catch (e) {}
+    const p = AU.el.play();
+    if (p && p.then) p.then(() => { AU.elOk = true; audioState(); }, () => { ST.blocked = true; broadcast(); });
+  }
 }
 function stopBgm() {
   try { if (AU.src) AU.src.stop(); } catch (e) {}
   AU.src = null;
-  if (AU.el) { AU.el.pause(); try { AU.el.currentTime = 0; } catch (e) {} }
+  if (AU.el && !AU.el.paused) { AU.el.pause(); try { AU.el.currentTime = 0; } catch (e) {} }
 }
 
 function openStagePeer() {
   const peer = new Peer(ID_PREFIX + ROOM, peerOptions());
   ST.peer = peer;
-  peer.on("open", () => updateHint());
   peer.on("connection", (conn) => {
-    conn.on("open", () => { ST.conns.add(conn); updateHint(); sendStatus(conn); });
+    conn.on("open", () => { ST.conns.add(conn); sendStatus(conn); });
     conn.on("data", (m) => stageReceive(conn, m));
-    const drop = () => { ST.conns.delete(conn); updateHint(); };
+    const drop = () => { ST.conns.delete(conn); };
     conn.on("close", drop); conn.on("error", drop);
   });
   peer.on("disconnected", () => { if (!peer.destroyed) setTimeout(() => { try { peer.reconnect(); } catch (e) {} }, 2000); });
   peer.on("error", (err) => {
+    // 読み込み直した直前は前の接続が残っていることがある。少し待って同じ名前で取り直す
     if (err.type === "unavailable-id") { peer.destroy(); setTimeout(openStagePeer, 3000); }
-    else if (["network", "server-error", "socket-error", "socket-closed"].includes(err.type)) { $("hintMsg").textContent = "通信サーバーにつながりません（自動でつなぎ直します）"; }
   });
 }
-function updateHint() {
-  const n = [...ST.conns].filter((c) => c.open).length;
-  // 司会のスマホがつながっていないときだけ、右下に小さくQRコードを出す（つながれば消える）
-  $("hint").classList.toggle("hide", ST.screen === "setup" || n > 0);
-  $("hintMsg").textContent = "司会のスマホがつながっていません";
-}
-function status() { return { t: "status", ready: ST.ready, screen: ST.screen, order: ST.order }; }
+function status() { return { t: "status", ready: ST.ready, blocked: ST.blocked, screen: ST.screen, order: ST.order }; }
 function sendStatus(conn) { try { if (conn.open) conn.send(status()); } catch (e) {} }
 function broadcast() { ST.conns.forEach(sendStatus); }
 
 function stageReceive(conn, m) {
   if (!m || typeof m !== "object") return;
   if (m.t === "ping") { sendStatus(conn); return; }
-  if (ST.screen === "setup") { sendStatus(conn); return; } // 準備完了の前は合図を受けない
   if (m.t === "prepare" && m.c) { stopRun(); prepareStage(m.c); ST.screen = "judge"; }
   else if (m.t === "start" && m.c) { stopRun(); prepareStage(m.c); startPerformance(m.cues || {}, m.ranking || []); }
   else if (m.t === "standby") { stopRun(); $("stage-panel").classList.remove("on"); ST.screen = "standby"; ST.order = null; }
@@ -508,8 +493,8 @@ function send(m) { if (!stageOpen()) { uiAlert("大画面につながってい�
 function renderStageState(msg) {
   const d = $("dStage"), t = $("tStage");
   if (!stageOpen()) { d.className = "dot ng"; t.textContent = msg || "大画面につないでいます…"; }
-  else if (RM.stage.screen === "setup") { d.className = "dot warn"; t.textContent = "iPad の「準備完了」を押してください"; }
-  else if (!RM.stage.ready) { d.className = "dot warn"; t.textContent = "音の準備ができていません（iPad の画面を1回さわってください）"; }
+  else if (RM.stage.blocked) { d.className = "dot ng"; t.textContent = "音が鳴らせませんでした。大画面を1回クリック（タップ）してください"; }
+  else if (!RM.stage.ready) { d.className = "dot warn"; t.textContent = "接続中（音が鳴らないかもしれません。大画面を1回クリックすると確実です）"; }
   else {
     d.className = "dot ok";
     t.textContent = { standby: "接続中・暗い画面", judge: "接続中・名前を表示中", running: "演出中", ranking: "ランキング表示中" }[RM.stage.screen] || "接続中";
@@ -541,17 +526,14 @@ function findC(order) { return contestants().find((c) => String(c.order) === Str
 function renderAll() {
   $("dSheet").className = "dot ok"; $("tSheet").textContent = hhmmss(RM.dataAt) + " 更新";
   const list = contestants();
-  if (RM.sel === null || !findC(RM.sel)) {
-    const next = list.find((c) => !RM.shown.has(String(c.order))) || list[0];
-    RM.sel = next ? String(next.order) : null;
-  }
+  if (RM.sel !== null && !findC(RM.sel)) RM.sel = null;
   $("list").innerHTML = list.length ? list.map((c) => {
     const shown = RM.shown.has(String(c.order));
     const badge = shown ? `<span class="badge b-shown">演出済み</span>` : c.isComplete ? `<span class="badge b-done">入力完了</span>` : `<span class="badge b-wait">未入力(${c.missingCount}名)</span>`;
     const sc = (c.scores || []).map((s, i) => `${esc(c.judgeNames[i] || "審査員" + (i + 1))}:${s === null ? "-" : esc(s)}`).join(" ｜ ");
     return `<div class="item${String(c.order) === RM.sel ? " sel" : ""}" data-o="${esc(c.order)}"><div><div class="n">${esc(c.order)}. ${esc(c.name)}</div><div class="s">${sc}　合計 ${esc(c.total)}</div></div>${badge}</div>`;
   }).join("") : `<div class="item muted">点数表に出場者がいません</div>`;
-  $("list").querySelectorAll(".item[data-o]").forEach((el) => { el.onclick = () => { RM.sel = el.dataset.o; renderAll(); $("selCard").scrollIntoView({ behavior: "smooth", block: "start" }); }; });
+  $("list").querySelectorAll(".item[data-o]").forEach((el) => { el.onclick = () => pick(el.dataset.o); });
   renderTop5();
   renderSel();
 }
@@ -565,12 +547,21 @@ function renderSel() {
   const say = $("selSay");
   if (missing.length === 0) { say.className = "say ok"; say.textContent = `5人そろいました。合計 ${c.total}点`; }
   else { say.className = "say wait"; say.textContent = `あと${missing.length}人（${missing.join("・")}）`; }
-  const can = stageOpen() && RM.stage.screen !== "setup";
+  const can = stageOpen();
   $("btnPrepare").disabled = !can || RM.busy;
   $("btnStart").disabled = !can || RM.busy || missing.length > 0;
   $("btnStart").textContent = RM.busy ? "準備しています…" : missing.length > 0 ? "そろうまで押せません" : "▶ 演出スタート";
 }
 function stagePayload(c) { return { order: c.order, name: c.name, total: c.total, scores: c.scores, judgeNames: c.judgeNames }; }
+// 出場者を押すと、その人の審査画面がすぐ大画面に出る（2026/12/10 Ryotaさん「選択したら対象者の審査画面が表示され」）
+async function pick(order) {
+  if (stageOpen() && RM.stage.screen === "running" && String(RM.stage.order) !== String(order)) {
+    if (!(await uiConfirm("演出の途中です。止めて、この人を大画面に出しますか？"))) return;
+  }
+  RM.sel = String(order); renderAll();
+  $("selCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  if (stageOpen()) sendPrepare();
+}
 function sendPrepare() {
   const c = findC(RM.sel); if (!c) return;
   send({ t: "prepare", c: stagePayload(c) });
@@ -585,7 +576,7 @@ async function sendStart() {
     if (!c) return;
     if (!c.isComplete) { uiAlert("まだ点数がそろっていません。"); return; }
     const ok = send({ t: "start", c: stagePayload(c), cues: (RM.data && RM.data.cues) || {}, ranking: (RM.data && RM.data.ranking) || [] });
-    if (ok) { RM.shown.add(String(c.order)); localStorage.setItem(ID_PREFIX + "shown", JSON.stringify([...RM.shown])); RM.sel = null; } // 次は、まだ演出していない人を自動で選ぶ
+    if (ok) { RM.shown.add(String(c.order)); localStorage.setItem(ID_PREFIX + "shown", JSON.stringify([...RM.shown])); }
   } finally { RM.busy = false; renderAll(); }
 }
 async function clearShown() {
