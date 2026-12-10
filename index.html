@@ -22,7 +22,11 @@
   body.stage-mode, body.stage-mode * { cursor: none; }
   /* 名前欄の位置（背景画像の名前の枠）。押すとトップに戻る。位置と大きさは .contestant-name-container と同じ */
   #toTop { position: absolute; top: 200px; left: 50%; transform: translateX(-50%); width: 750px; height: 120px; z-index: 30; }
-  body.stage-mode #toTop { cursor: pointer; }
+  /* ランキングの画面では、上の「RANKING」の文字（背景画像）を押すとトップに戻る。名前欄のほうは使わない */
+  #toTopRank { position: absolute; top: 80px; left: 50%; transform: translateX(-50%); width: 720px; height: 160px; z-index: 30; display: none; }
+  .ranking-mode #toTopRank { display: block; }
+  .ranking-mode #toTop { display: none; }
+  body.stage-mode #toTop, body.stage-mode #toTopRank { cursor: pointer; }
   body.stage-mode .dlg-back, body.stage-mode .dlg-back * { cursor: auto; }
   .dlg-back.big .dlg { max-width: 640px; padding: 30px; } .dlg-back.big .dlg p { font-size: 26px; } .dlg-back.big .dlg button { font-size: 22px; padding: 14px 30px; }
 
@@ -88,6 +92,7 @@
     <div class="scores-wrapper" id="stg-scores"></div>
   </div>
   <div id="toTop" onclick="stageToTop()"></div>
+  <div id="toTopRank" onclick="stageToTop()"></div>
   <div id="screen-ranking">
     <div class="ranking-list" id="stg-ranking-list"></div>
   </div>
