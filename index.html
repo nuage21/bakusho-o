@@ -382,7 +382,8 @@ function startPerformance(config, ranking) {
         if (c.id === "ranking-cue") {
           $("stage-panel").classList.add("ranking-mode");
           $("screen-ranking").style.display = "block";
-          renderRankingRows(ST.ranking);
+          // 炎は曲の中のランキングの効果音と同時に上げる（2026/12/10 Ryotaさん）
+          renderRankingRows(ST.ranking, RANK_SE_AT - ct);
           ST.screen = "ranking"; broadcast();
         }
       }
@@ -395,8 +396,12 @@ function startPerformance(config, ranking) {
 
 // 背景が1秒かけて出たあと、3行同時に炎が上がり、その RANK_TEXT_AFTER 秒あとに名前と点数が出る
 const RANK_FIRE_SAME = 1.0;
+// 曲（audio.js）の中で、ランキングの効果音が鳴り始める秒数。音の大きさを測って求めた（22.39秒から鳴る）
+const RANK_SE_AT = 22.39;
 // GAS 版 ControlJs.html の renderRankingRows と同じ（1位の行を押して戻る動きを除き、3行を同時に出す）
-function renderRankingRows(ranks) {
+function renderRankingRows(ranks, fireAtArg) {
+  // 背景が出きる前（1秒未満）には炎を上げない。曲が変わって効果音のほうが早くなったときの用心
+  const fireAtAll = (typeof fireAtArg === "number" && isFinite(fireAtArg)) ? Math.max(1.0, fireAtArg) : RANK_FIRE_SAME;
   try {
     ranks = ranks || [];
     const wrapper = $("stg-ranking-list");
@@ -464,7 +469,7 @@ function renderRankingRows(ranks) {
       const nameInnerStyle = nameStyle.replace("position:absolute; left:23%; width:36%;", "position:absolute; left:0; width:100%;");
       const scoreInnerStyle = scoreStyle.replace(/position:absolute; top:[^;]+; left:60%; width:29%;/, "position:absolute; top:0; left:0; width:100%;");
       // 1位・2位・3位を同時に出す（2026/12/10 Ryotaさん）。GAS版は3位→2位→1位の順（sparkle.js の RANK_FIRE_AT）
-      const fireAt = RANK_FIRE_SAME;
+      const fireAt = fireAtAll;
       const textAt = fireAt + RANK_TEXT_AFTER;
       rowDiv.innerHTML = `
           <div style="${medalStyle} opacity:0; animation: fadeInRow 0.5s ease-out ${fireAt}s forwards;">${medalEmoji}</div>

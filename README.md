@@ -37,7 +37,7 @@
 
 `stage.css`・`sparkle.css`・`sparkle.js`・`audio.js` は GAS版の `Styles.html`・`SparkleStyles.html`・`AudioData.html` をそのまま写したもの。手で直さない。GAS版の演出を直したら `node bakusho-o/make-assets.js` で写し直す。BGM と背景画像は Ryotaさんの自作（公開してよいと確認済み、2026/12/10）。
 
-`index.html` の大画面の処理（`prepareStage`・`startPerformance`・`renderRankingRows`）は GAS版 `ControlJs.html` の `goToStage`・`startPerformance`・`renderRankingRows` と同じ中身。違いは、音を鳴らす場所が大画面になったこと、1位の行を押して戻る動きを外したこと、ランキングの1位・2位・3位を同時に出すこと（背景が出たあと1.0秒で3行同時に炎、1.3秒で名前と点数。index.html の RANK_FIRE_SAME。GAS版は3位→2位→1位の順。2026/12/10 Ryotaさん）。
+`index.html` の大画面の処理（`prepareStage`・`startPerformance`・`renderRankingRows`）は GAS版 `ControlJs.html` の `goToStage`・`startPerformance`・`renderRankingRows` と同じ中身。違いは、音を鳴らす場所が大画面になったこと、1位の行を押して戻る動きを外したこと、ランキングの1位・2位・3位を同時に出すこと（3行同時に炎、その0.3秒あとに名前と点数。GAS版は3位→2位→1位の順。2026/12/10 Ryotaさん）。演出中の炎は、曲の中のランキングの効果音（22.39秒から鳴る。index.html の RANK_SE_AT。音の大きさを測って求めた）と同時に上がる。シートの CUE_RANKING が20.2秒なら切り替わりの2.19秒後。ただし背景が出きる1.0秒より前には上げない。曲を差し替えたら RANK_SE_AT も測り直す。
 
 ## 試験（2026/12/10）
 
