@@ -460,27 +460,27 @@ function renderRankingRows(ranks, fireAtArg) {
       const nameText = rowData ? `<div class="rk-fit-in">${rowData.names.map((n) => `<div>${esc(n)}</div>`).join("")}</div>` : "";
       const scoreText = rowData ? esc(rowData.total) : "";
       let nameStyle = "position:absolute; left:23%; width:36%; height:100%; display:flex; align-items:center; justify-content:center; color:#FFD700; font-size:50px; font-weight:bold; overflow:hidden; white-space:nowrap; text-shadow: 0 0 10px rgba(0,0,0,0.8);";
-      let scoreTopAdjustment = "0";
-      if (i === 1) scoreTopAdjustment = "-15px";
-      if (i === 2) scoreTopAdjustment = "-10px";
-      const scoreStyle = `position:absolute; top:${scoreTopAdjustment}; left:60%; width:29%; height:100%; display:flex; align-items:center; justify-content:center; color:#FFD700; font-size:90px; font-weight:bold; text-shadow: 0 0 10px rgba(0,0,0,0.8);`;
+      const scoreStyle = `position:absolute; top:0; left:60%; width:29%; height:100%; display:flex; align-items:center; justify-content:center; color:#FFD700; font-size:90px; font-weight:bold; text-shadow: 0 0 10px rgba(0,0,0,0.8);`;
       const medalStyle = "position:absolute; left:14%; width:8%; height:100%; display:flex; align-items:center; justify-content:center; font-size:90px; filter: drop-shadow(0 5px 5px rgba(0,0,0,0.5));";
       const nameInnerStyle = nameStyle.replace("position:absolute; left:23%; width:36%;", "position:absolute; left:0; width:100%;");
       const scoreInnerStyle = scoreStyle.replace(/position:absolute; top:[^;]+; left:60%; width:29%;/, "position:absolute; top:0; left:0; width:100%;");
       // 1位・2位・3位を同時に出す（2026/12/10 Ryotaさん）。GAS版は3位→2位→1位の順（sparkle.js の RANK_FIRE_AT）
+      // 名前と点数の箱は、背景画像の枠の内側（黒い部分）に合わせる（1920×1080 の座標）
+      const rowTop = parseFloat(layouts[i].top) * 10.8;
+      const NR = RANK_NAME_RECTS[i], SR = RANK_SCORE_RECTS[i];
       const fireAt = fireAtAll;
       const textAt = fireAt + RANK_TEXT_AFTER;
       rowDiv.innerHTML = `
           <div style="${medalStyle} opacity:0; animation: fadeInRow 0.5s ease-out ${fireAt}s forwards;">${medalEmoji}</div>
-          <div style="position:absolute; left:23%; width:36%; height:100%;">
+          <div style="position:absolute; left:${NR.l}px; width:${NR.w}px; top:${NR.t - rowTop}px; height:${NR.h}px;">
              <div class="reveal-text-mask" style="animation-delay:${textAt}s;">
                  <div class="rk-fit" data-max="80" style="${nameInnerStyle}">${nameText}</div>
              </div>
              <canvas class="particle-canvas" data-delay="${fireAt}"></canvas>
           </div>
-          <div style="position:absolute; left:60%; width:29%; height:100%; top:${scoreTopAdjustment};">
+          <div style="position:absolute; left:${SR.l}px; width:${SR.w}px; top:${SR.t - rowTop}px; height:${SR.h}px;">
              <div class="reveal-text-mask" style="animation-delay:${textAt}s;">
-                 <div style="${scoreInnerStyle}">${scoreText}</div>
+                 <div class="rk-score" style="${scoreInnerStyle}"><div class="rk-fit-in">${scoreText}</div></div>
              </div>
              <canvas class="particle-canvas" data-delay="${fireAt}"></canvas>
           </div>
@@ -496,7 +496,10 @@ function renderRankingRows(ranks, fireAtArg) {
 
 // ランキングの名前を、枠の内側にきっちり収まる大きさにする（2026/12/10 Ryotaさん）。
 // 80pxから始めて、枠の内側に収まるまで1pxずつ小さくする（短い名前は大きく、長い名前や2人並びは小さくなる）
-const RANK_NAME_PAD_X = 0.08, RANK_NAME_PAD_Y = 0.14; // 枠の飾りにかからないよう、内側に空ける割合
+const RANK_NAME_PAD_X = 0.05, RANK_NAME_PAD_Y = 0.1;
+// ランキング背景画像の枠の内側（黒い部分）。2026/12/10 に背景画像（2360×1327 を 1920×1080 に cover）を測った値
+const RANK_NAME_RECTS = [{ l: 461, t: 314, w: 660, h: 150 }, { l: 461, t: 573, w: 660, h: 150 }, { l: 461, t: 832, w: 660, h: 149 }];
+const RANK_SCORE_RECTS = [{ l: 1232, t: 314, w: 390, h: 150 }, { l: 1232, t: 566, w: 390, h: 154 }, { l: 1232, t: 832, w: 390, h: 149 }]; // 枠の飾りにかからないよう、内側に空ける割合
 function fitRankNames() {
   document.querySelectorAll("#stg-ranking-list .rk-fit").forEach((box) => {
     const inner = box.querySelector(".rk-fit-in"); if (!inner) return;
@@ -505,6 +508,32 @@ function fitRankNames() {
     box.style.fontSize = size + "px";
     while (size > 12 && (inner.offsetWidth > maxW || inner.offsetHeight > maxH)) { size -= 1; box.style.fontSize = size + "px"; }
   });
+  document.querySelectorAll("#stg-ranking-list .rk-fit-in").forEach(centerInk);
+}
+// 文字は上下の余白が同じではないので、行の真ん中に置くと見た目が少し上か下にずれる。
+// 実際に色が付く部分（インク）の上端と下端を測り、そのまん中が箱のまん中に来るように上下にずらす
+function centerInk(inner) {
+  inner.style.transform = "";
+  const lines = inner.children.length ? [...inner.children] : [inner];
+  const cs = getComputedStyle(inner);
+  const ctx = (centerInk.c || (centerInk.c = document.createElement("canvas"))).getContext("2d");
+  ctx.font = cs.fontWeight + " " + cs.fontSize + " " + cs.fontFamily;
+  const box = inner.getBoundingClientRect();
+  const scale = box.height / (inner.offsetHeight || 1) || 1; // 大画面は縮めて表示しているので、画面上の長さを箱の座標に戻す
+  let inkTop = Infinity, inkBottom = -Infinity;
+  lines.forEach((ln) => {
+    const m = ctx.measureText(ln.textContent || "");
+    if (!m.actualBoundingBoxAscent && !m.actualBoundingBoxDescent) return;
+    const r = ln.getBoundingClientRect();
+    const lineTop = (r.top - box.top) / scale, lineH = r.height / scale;
+    const fA = m.fontBoundingBoxAscent, fD = m.fontBoundingBoxDescent;
+    const baseline = lineTop + (lineH - (fA + fD)) / 2 + fA;
+    inkTop = Math.min(inkTop, baseline - m.actualBoundingBoxAscent);
+    inkBottom = Math.max(inkBottom, baseline + m.actualBoundingBoxDescent);
+  });
+  if (!isFinite(inkTop)) return;
+  const shift = inner.offsetHeight / 2 - (inkTop + inkBottom) / 2;
+  inner.style.transform = "translateY(" + shift.toFixed(1) + "px)";
 }
 
 // ================= 司会（スマホ） =================
