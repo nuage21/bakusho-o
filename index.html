@@ -40,6 +40,9 @@
   .stat2 { display: block !important; }
   .stat2 > span { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; line-height: 1.7; }
   /* ランキングの名前：中身の大きさを測って枠に合わせる（fitRankNames） */
+  /* 審査画面の文字の箱：背景画像の枠の内側に置き、文字を真ん中に */
+  .jfit.num .rk-fit-in { line-height: 1; }
+  .jfit { position: absolute; display: flex; align-items: center; justify-content: center; overflow: visible; }
   .rk-fit-in { display: inline-block; text-align: center; line-height: 1.12; white-space: nowrap; }
   .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: 0; background: #888; }
   .dot.ok { background: #2ecc71; } .dot.ng { background: #e74c3c; } .dot.warn { background: #f1c40f; }
@@ -332,8 +335,8 @@ function prepareStage(c) {
   panel.classList.remove("ranking-mode");
   $("screen-ranking").style.display = "none";
   $("screen-judge").style.display = "block";
-  $("stg-name").textContent = c.name;
-  $("stg-total").textContent = c.total;
+  $("stg-name").innerHTML = jfitHtml(JUDGE_INSETS.name, 55, c.name);
+  $("stg-total").innerHTML = jfitHtml(JUDGE_INSETS.total, 130, c.total, true);
   $("stg-total").classList.remove("reveal", "flash");
   const wrapper = $("stg-scores");
   wrapper.innerHTML = "";
@@ -342,13 +345,56 @@ function prepareStage(c) {
     box.className = "score-box";
     const jName = (c.judgeNames && c.judgeNames[idx]) ? c.judgeNames[idx] : ("審査員" + (idx + 1));
     box.innerHTML = `
-        <div class="score-value" id="score-val-${idx + 1}">${s !== null ? esc(s) : ""}</div>
-        <div class="judge-name">${esc(jName)}</div>
+        <div class="score-value" id="score-val-${idx + 1}" style="position:relative;">${jfitHtml(JUDGE_INSETS.score[idx] || JUDGE_INSETS.score[0], 130, s !== null ? s : "", true)}</div>
+        <div class="judge-name" style="position:relative;">${jfitHtml(JUDGE_INSETS.judge[idx] || JUDGE_INSETS.judge[0], 35, jName)}</div>
       `;
     wrapper.appendChild(box);
   });
   resizeStage();
+  fitJudgeTexts();
 }
+// 審査画面の背景画像の枠の内側（黒い部分）を、それぞれの文字の要素から見た位置で書いたもの（1920×1080 の座標）。
+// 2026/12/10 に背景画像（2360×1327 を cover）を測って求めた。背景画像を差し替えたら測り直す
+const JUDGE_INSETS = {
+  name: { l: -41, t: 21, w: 831, h: 93 },   // 演者名の枠（要素は 585,200 750×120、枠は 544,221 831×93）
+  total: { l: 135, t: 31, w: 329, h: 145 }, // 合計の枠（要素は 660,354、枠は 795,385）
+  score: [19, 15, 11, 6, 2].map((l) => ({ l, t: 59, w: 268, h: 268 })), // 点数の枠（要素の上端は550、枠は609）
+  judge: [26, 22, 17, 13, 9].map((l) => ({ l, t: 4, w: 254, h: 83 }))     // 審査員名の枠（要素の上端は940、枠は944）
+};
+// num：数字の箱。数字は上下に飛び出す部分がないので、行の高さを詰めて上下の余白を取らない（元の130pxのまま収まる）
+function jfitHtml(r, max, text, num) {
+  return `<div class="jfit${num ? " num" : ""}" data-max="${max}" style="left:${r.l}px; top:${r.t}px; width:${r.w}px; height:${r.h}px;"><div class="rk-fit-in"><div>${esc(text)}</div></div></div>`;
+}
+// 長い名前でも枠からはみ出さないよう、文字を小さくして収める（2026/12/10 Ryotaさん「演者名が極端に長いとき」）。
+// 演者名だけは、1行だと小さくなりすぎる（36px未満）ときに、真ん中に近い空白で2行に分ける
+const JFIT_PAD_X = 0.05, JFIT_PAD_Y = 0.08, JFIT_TWO_LINES_BELOW = 36;
+function fitBox(box) {
+  const inner = box.querySelector(".rk-fit-in"); if (!inner) return 0;
+  const padY = box.classList.contains("num") ? 0 : JFIT_PAD_Y;
+  const maxW = box.clientWidth * (1 - JFIT_PAD_X * 2), maxH = box.clientHeight * (1 - padY * 2);
+  let size = Number(box.dataset.max) || 50;
+  box.style.fontSize = size + "px";
+  while (size > 12 && (inner.offsetWidth > maxW || inner.offsetHeight > maxH)) { size -= 1; box.style.fontSize = size + "px"; }
+  return size;
+}
+function fitJudgeTexts() {
+  document.querySelectorAll("#screen-judge .jfit").forEach((box) => {
+    const size = fitBox(box);
+    const inner = box.querySelector(".rk-fit-in");
+    if (box.parentElement && box.parentElement.id === "stg-name" && size < JUDGE_TWO_LINES_OK(inner)) {
+      const t = inner.textContent, sp = [...t].map((ch, i) => ch === " " ? i : -1).filter((i) => i > 0);
+      if (sp.length) {
+        const mid = sp.reduce((a, b) => Math.abs(b - t.length / 2) < Math.abs(a - t.length / 2) ? b : a);
+        inner.innerHTML = `<div>${esc(t.slice(0, mid))}</div><div>${esc(t.slice(mid + 1))}</div>`;
+        fitBox(box);
+      }
+    }
+    centerInk(inner);
+  });
+}
+function JUDGE_TWO_LINES_OK(inner) { return inner.children.length === 1 ? JFIT_TWO_LINES_BELOW : 0; }
+// 文字の形（フォント）が読み込み終わったら、大きさを測り直す
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { try { fitJudgeTexts(); fitRankNames(); } catch (e) {} });
 
 // GAS 版 ControlJs.html の startPerformance と同じ秒数・同じ出し方
 function startPerformance(config, ranking) {
