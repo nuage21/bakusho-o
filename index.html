@@ -595,7 +595,7 @@ function renderSel() {
   $("selChips").innerHTML = (c.scores || []).map((s, i) => `<div class="chip${s === null ? "" : " done"}">${esc(c.judgeNames[i] || "審査員" + (i + 1))}<b>${s === null ? "未" : esc(s)}</b></div>`).join("");
   const missing = (c.scores || []).map((s, i) => s === null ? (c.judgeNames[i] || "審査員" + (i + 1)) : null).filter(Boolean);
   const say = $("selSay");
-  if (missing.length === 0) { say.className = "say ok"; say.textContent = `5人そろいました。合計 ${c.total}点`; }
+  if (missing.length === 0) { const r = rankOf(c.order); say.className = "say ok"; say.textContent = `5人そろいました。合計 ${c.total}点` + (r ? `・今 ${r.rank}位${r.ties > 1 ? `（同点 ${r.ties}人）` : ""}` : ""); }
   else { say.className = "say wait"; say.textContent = `あと${missing.length}人（${missing.join("・")}）`; }
   syncStage();
   const why = startBlocker(c, missing.length);
@@ -622,6 +622,13 @@ function syncStage() {
     RM.lastPrep = Date.now();
     try { RM.conn.send({ t: "prepare", c: stagePayload(c) }); } catch (e) {}
   }
+}
+// 今の順位。大画面のランキングと同じ数え方（同点は同じ順位、次は人数分とばす。例：1位・1位・3位）。5人そろった人だけで数える
+function rankOf(order) {
+  const ranks = (RM.data && RM.data.ranking) || [];
+  const me = ranks.find((x) => String(x.order) === String(order));
+  if (!me) return null;
+  return { rank: ranks.filter((x) => x.total > me.total).length + 1, ties: ranks.filter((x) => x.total === me.total).length };
 }
 function stagePayload(c) { return { order: c.order, name: c.name, total: c.total, scores: c.scores, judgeNames: c.judgeNames }; }
 // 出場者を押すと、その人の審査画面がすぐ大画面に出る（2026/12/10 Ryotaさん「選択したら対象者の審査画面が表示され」）
